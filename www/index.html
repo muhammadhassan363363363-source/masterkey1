@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Master Key Manager — Multi-Shop License &amp; Sync Control</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <script src="./vendor/tailwindcss.js"></script>
+  <script src="./vendor/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 0; min-height: 100vh; }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.86);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 pb-10">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="./icons/icon-192.png" alt="Master Key Logo" class="w-10 h-10 rounded-xl object-cover shadow-md border border-amber-500/30 shrink-0" />
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-white truncate">Master Key Manager</h1>
+          <p class="text-[11px] text-amber-300/90 font-semibold truncate">Multi-Shop License &amp; 2-Mobile Sync Control</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="headerConnBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold">Offline Mode</span>
+        <button type="button" id="btnLockApp" onclick="lockMasterApp()" class="hidden px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i> Lock
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-4">
+
+    <!-- LOCK SCREEN (Developer Fingerprint + Password/PIN) -->
+    <section id="lockScreen" class="glass-card rounded-3xl p-6 sm:p-8 max-w-md mx-auto border border-amber-500/30 shadow-2xl space-y-5 mt-6">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-300 flex items-center justify-center shadow-lg">
+          <i data-lucide="key-round" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-extrabold text-white">Master Control Locked</h2>
+        <p class="text-xs text-slate-400 leading-relaxed">Only the App Owner/Developer can generate, view, or suspend Shop Keys.</p>
+      </div>
+
+      <button type="button" onclick="unlockWithFingerprint()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg transition">
+        <i data-lucide="fingerprint" class="w-5 h-5"></i> Unlock with Master Fingerprint
+      </button>
+
+      <div class="flex items-center gap-2 text-[11px] text-slate-500">
+        <div class="flex-1 h-px bg-slate-800"></div>
+        <span>OR MASTER PASSWORD / PIN</span>
+        <div class="flex-1 h-px bg-slate-800"></div>
+      </div>
+
+      <div class="space-y-3">
+        <input type="password" id="lockPinInput" onkeydown="if(event.key==='Enter') unlockWithPassword()" placeholder="Enter Master Password / PIN" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-4 py-3 text-center text-base font-bold tracking-wider text-white outline-none" />
+        <button type="button" onclick="unlockWithPassword()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition">
+          <i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i> Unlock Master App
+        </button>
+        <p class="text-[11px] text-center text-slate-500">Default PIN: <span class="font-mono text-slate-300">9999</span> • Changeable inside Security section</p>
+      </div>
+    </section>
+
+    <!-- UNLOCKED MASTER DASHBOARD -->
+    <div id="masterDashboard" class="hidden space-y-4">
+
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="glass-card rounded-2xl p-3.5 border border-blue-500/25">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase">Total Shops</p>
+          <p id="kpiTotalShops" class="text-2xl font-black text-white mt-0.5">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3.5 border border-emerald-500/25">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase">Active Keys</p>
+          <p id="kpiActiveKeys" class="text-2xl font-black text-emerald-400 mt-0.5">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3.5 border border-rose-500/25">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase">Suspended</p>
+          <p id="kpiSuspendedKeys" class="text-2xl font-black text-rose-400 mt-0.5">0</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3.5 border border-amber-500/25">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase">Backend Mode</p>
+          <p id="kpiBackendMode" class="text-sm font-black text-amber-300 mt-1.5 truncate">Not Connected</p>
+        </div>
+      </section>
+
+      <!-- Server Connection Card -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5 border border-blue-500/30 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+              <i data-lucide="server" class="w-4 h-4 text-blue-400"></i> Backend Server Connection
+            </h2>
+            <p class="text-xs text-slate-400">Connect to your deployed Staff Payroll backend (<code class="text-blue-300">backend/server.py</code>) so generated keys work live on all client mobiles.</p>
+          </div>
+          <span id="connStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold shrink-0">Disconnected</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Cloud Backend Server URL</label>
+            <input type="url" id="serverUrlInput" placeholder="https://your-payroll-server.onrender.com" class="w-full bg-slate-950 border border-slate-700 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Master Admin Secret (<code class="text-amber-300">MASTER_ADMIN_SECRET</code>)</label>
+            <input type="password" id="masterSecretInput" placeholder="MASTER-DEV-CHANGE-ME" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="connectAndLoadKeys()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow">
+            <i data-lucide="plug-zap" class="w-4 h-4"></i> Connect &amp; Refresh Keys
+          </button>
+          <button type="button" onclick="toggleSecretVisibility()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Show / Hide Secret</button>
+        </div>
+      </section>
+
+      <!-- Generate New Shop Key Card -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/35 bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/20 space-y-3.5">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> Generate New Shop Key
+          </h2>
+          <p class="text-xs text-slate-400">Each shop gets a unique key (<code class="text-amber-300">SHOP-XXXX-XXXX-XXXX</code>). Give the same key to 2 owners of 1 shop for automatic 2-mobile live sync.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Shop Name *</label>
+            <input type="text" id="newShopName" placeholder="e.g. Al-Madina Super Mart" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Owner Name / Phone</label>
+            <input type="text" id="newOwnerName" placeholder="e.g. Tariq • 0300-1234567" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Custom Key (Optional)</label>
+            <input type="text" id="newCustomKey" placeholder="Leave empty to auto-generate" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs font-mono uppercase text-amber-200 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Control Mode (Manual / Auto Expiry)</label>
+            <select id="newKeyMode" onchange="toggleNewPlanDropdown()" class="w-full bg-slate-950 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white outline-none">
+              <option value="AUTO">AUTO — Auto-Suspend on Plan Expiry (+ Manual anytime)</option>
+              <option value="MANUAL">MANUAL — Suspend &amp; Activate manually anytime</option>
+            </select>
+          </div>
+          <div id="newPlanWrapper">
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Auto-Suspend Plan Duration</label>
+            <select id="newKeyPlan" class="w-full bg-slate-950 border border-blue-500/40 rounded-xl px-3.5 py-2.5 text-xs font-bold text-blue-200 outline-none">
+              <option value="MONTHLY" selected>Monthly (30 Days)</option>
+              <option value="WEEKLY">Weekly (7 Days)</option>
+              <option value="YEARLY">Yearly (365 Days)</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" onclick="generateShopKey()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg">
+          <i data-lucide="key-round" class="w-4 h-4"></i> Generate Shop Key Now
+        </button>
+
+        <!-- Newly Generated Key Result Box -->
+        <div id="latestKeyBox" class="hidden p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-bold text-emerald-400 uppercase">New Shop Key Ready ✓</p>
+              <p id="latestKeyShopTitle" class="text-sm font-extrabold text-white"></p>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-950 border border-emerald-500/40 font-mono text-sm font-black text-amber-300 tracking-wider select-all" id="latestKeyCode"></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyText(lastGeneratedKey.shop_key)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Key
+            </button>
+            <button type="button" onclick="shareKeyOnWhatsApp(lastGeneratedKey)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Send on WhatsApp
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- All Generated Shop Keys List -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white">All Shop Keys &amp; Remote Access Control</h2>
+            <p class="text-xs text-slate-400">Suspend or reactivate any shop key remotely at any time.</p>
+          </div>
+          <input type="text" id="searchKeysInput" oninput="renderKeysList()" placeholder="Search shop, owner, or key..." class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white w-full sm:w-64 outline-none" />
+        </div>
+
+        <div id="keysListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- Developer App Lock Security Settings -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-3">
+        <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+          <i data-lucide="shield" class="w-4 h-4 text-teal-400"></i> Master App Lock Security
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-white">Master Hardware Fingerprint</p>
+              <p id="masterFingerStatus" class="text-[11px] text-slate-400">Works natively in Android APK</p>
+            </div>
+            <button type="button" onclick="enrollMasterFingerprint()" class="px-3 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/40 text-xs font-bold shrink-0">Verify / Set</button>
+          </div>
+          <div class="flex gap-2 items-center">
+            <input type="password" id="changePinNew" placeholder="New Master PIN / Password (min 4)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
+            <button type="button" onclick="changeMasterPin()" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0">Update PIN</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+
+  <!-- RENEW / CHANGE PLAN MODAL (SAME KEY, ZERO DATA LOSS) -->
+  <div id="renewPlanModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Renew / Change Plan (Same Key)</h3>
+          <p id="renewModalShopTitle" class="text-xs text-amber-300 font-semibold"></p>
+        </div>
+        <button type="button" onclick="closeRenewModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <input type="hidden" id="renewModalKeyVal" value="" />
+      <p class="text-[11px] text-slate-400 leading-relaxed">Renewing keeps the <strong class="text-white">exact same Shop Key</strong> — zero data is deleted, and the client's app unlocks automatically.</p>
+      <div class="grid grid-cols-1 gap-2">
+        <button type="button" onclick="submitRenewPlan('AUTO', 'WEEKLY')" class="w-full py-2.5 px-3.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-200 font-bold text-xs flex items-center justify-between">
+          <span>Auto — Renew Weekly</span><span class="font-mono text-blue-300">+7 Days</span>
+        </button>
+        <button type="button" onclick="submitRenewPlan('AUTO', 'MONTHLY')" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 font-bold text-xs flex items-center justify-between">
+          <span>Auto — Renew Monthly</span><span class="font-mono text-emerald-300">+30 Days</span>
+        </button>
+        <button type="button" onclick="submitRenewPlan('AUTO', 'YEARLY')" class="w-full py-2.5 px-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-bold text-xs flex items-center justify-between">
+          <span>Auto — Renew Yearly</span><span class="font-mono text-amber-300">+365 Days</span>
+        </button>
+        <button type="button" onclick="submitRenewPlan('MANUAL', 'NONE')" class="w-full py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs flex items-center justify-between">
+          <span>Switch to Manual Control</span><span class="font-mono text-slate-400">No Auto-Expiry</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CFG_KEY = 'master_key_manager_cfg_v1';
+    const LOCAL_KEYS_STORAGE = 'master_key_manager_local_keys_v1';
+
+    let cfg = loadCfg();
+    let unlocked = false;
+    let isServerConnected = false;
+    let allKeys = loadLocalKeys();
+    let lastGeneratedKey = null;
+
+    function loadCfg() {
+      try {
+        const raw = localStorage.getItem(CFG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        serverUrl: '',
+        masterSecret: 'MASTER-DEV-CHANGE-ME',
+        appPin: '9999',
+        fingerEnabled: false
+      };
+    }
+
+    function saveCfg() {
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    }
+
+    function loadLocalKeys() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEYS_STORAGE);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [];
+    }
+
+    function saveLocalKeys() {
+      try { localStorage.setItem(LOCAL_KEYS_STORAGE, JSON.stringify(allKeys)); } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      if (!box) return;
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-blue-500/40 text-slate-100'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border text-xs font-bold shadow-2xl ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Native Android Fingerprint via @capgo/capacitor-native-biometric
+    async function verifyNativeFingerprint(reason) {
+      const nb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeBiometric;
+      if (!nb) return { supported: false, ok: false };
+      try {
+        const avail = await nb.isAvailable({ useFallback: false });
+        if (!avail || !avail.isAvailable) {
+          return { supported: true, ok: false, errorMsg: 'No fingerprint enrolled on this phone. Add one in Android Settings > Security.' };
+        }
+        await nb.verifyIdentity({
+          reason: reason || 'Master Key Manager Security',
+          title: 'Master Key Manager',
+          subtitle: 'Verify Developer Fingerprint',
+          description: 'Place your finger on the sensor',
+          negativeButtonText: 'Cancel',
+          maxAttempts: 5
+        });
+        return { supported: true, ok: true };
+      } catch (e) {
+        return { supported: true, ok: false, errorMsg: (e && e.message) ? e.message : 'Fingerprint cancelled.' };
+      }
+    }
+
+    async function unlockWithFingerprint() {
+      const res = await verifyNativeFingerprint('Unlock Master Key Manager');
+      if (res.supported) {
+        if (res.ok) {
+          unlocked = true;
+          cfg.fingerEnabled = true;
+          saveCfg();
+          showDashboard();
+          showToast('Master Fingerprint Verified ✓', 'success');
+        } else {
+          showToast(res.errorMsg || 'Fingerprint verification cancelled.', 'error');
+        }
+      } else {
+        showToast('Hardware Fingerprint works inside the installed Android APK. Use PIN (default 9999) in browser.', 'info');
+      }
+    }
+
+    async function enrollMasterFingerprint() {
+      const res = await verifyNativeFingerprint('Register Master Fingerprint');
+      if (res.supported && res.ok) {
+        cfg.fingerEnabled = true;
+        saveCfg();
+        updateSecurityUI();
+        showToast('Master Fingerprint verified & active ✓', 'success');
+      } else if (res.supported) {
+        showToast(res.errorMsg || 'Cancelled.', 'info');
+      } else {
+        showToast('Install the Android APK to use hardware fingerprint.', 'info');
+      }
+    }
+
+    function unlockWithPassword() {
+      const val = (document.getElementById('lockPinInput')?.value || '').trim();
+      if (val === String(cfg.appPin || '9999')) {
+        unlocked = true;
+        document.getElementById('lockPinInput').value = '';
+        showDashboard();
+        showToast('Master Control Unlocked ✓', 'success');
+      } else {
+        showToast('Incorrect Master PIN / Password.', 'error');
+      }
+    }
+
+    function lockMasterApp() {
+      unlocked = false;
+      document.getElementById('lockScreen').classList.remove('hidden');
+      document.getElementById('masterDashboard').classList.add('hidden');
+      document.getElementById('btnLockApp').classList.add('hidden');
+      refreshIcons();
+    }
+
+    function changeMasterPin() {
+      const nw = (document.getElementById('changePinNew')?.value || '').trim();
+      if (nw.length < 4) {
+        showToast('PIN / Password must be at least 4 characters.', 'error');
+        return;
+      }
+      cfg.appPin = nw;
+      saveCfg();
+      document.getElementById('changePinNew').value = '';
+      showToast('Master App PIN updated ✓', 'success');
+    }
+
+    function toggleSecretVisibility() {
+      const el = document.getElementById('masterSecretInput');
+      if (el) el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function updateSecurityUI() {
+      const st = document.getElementById('masterFingerStatus');
+      if (st) {
+        st.textContent = cfg.fingerEnabled ? 'Master Fingerprint Active ✓' : 'Works natively in Android APK';
+        st.className = cfg.fingerEnabled ? 'text-[11px] text-emerald-400 font-semibold' : 'text-[11px] text-slate-400';
+      }
+    }
+
+    function showDashboard() {
+      document.getElementById('lockScreen').classList.add('hidden');
+      document.getElementById('masterDashboard').classList.remove('hidden');
+      document.getElementById('btnLockApp').classList.remove('hidden');
+      document.getElementById('serverUrlInput').value = cfg.serverUrl || '';
+      document.getElementById('masterSecretInput').value = cfg.masterSecret || 'MASTER-DEV-CHANGE-ME';
+      updateSecurityUI();
+      renderKeysList();
+      if (cfg.serverUrl && cfg.serverUrl.startsWith('http')) {
+        connectAndLoadKeys(true);
+      }
+      refreshIcons();
+    }
+
+    function setConnectionStatus(connected, label) {
+      isServerConnected = connected;
+      const pill = document.getElementById('connStatusPill');
+      const hdr = document.getElementById('headerConnBadge');
+      const kpi = document.getElementById('kpiBackendMode');
+      if (pill) {
+        pill.textContent = label;
+        pill.className = connected
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold shrink-0'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-bold shrink-0';
+      }
+      if (hdr) {
+        hdr.textContent = connected ? 'Live Server ✓' : 'Offline Mode';
+        hdr.className = connected
+          ? 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold'
+          : 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold';
+      }
+      if (kpi) kpi.textContent = connected ? 'LIVE SYNC ✓' : 'Offline Local';
+    }
+
+    async function connectAndLoadKeys(silent = false) {
+      const url = (document.getElementById('serverUrlInput')?.value || '').trim().replace(/\/+$/, '');
+      const secret = (document.getElementById('masterSecretInput')?.value || '').trim();
+      cfg.serverUrl = url;
+      cfg.masterSecret = secret;
+      saveCfg();
+
+      if (!url || !(url.startsWith('https://') || url.startsWith('http://'))) {
+        setConnectionStatus(false, 'Offline Local Mode');
+        if (!silent) showToast('Enter a valid Server URL (https:// or http://) to connect live.', 'info');
+        return;
+      }
+
+      try {
+        const resp = await fetch(url + '/api/master/keys/list', {
+          method: 'GET',
+          headers: { 'X-Master-Key': secret }
+        });
+        if (resp.status === 401) {
+          setConnectionStatus(false, 'Invalid Master Secret');
+          showToast('Unauthorized: Master Admin Secret does not match server!', 'error');
+          return;
+        }
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        allKeys = Array.isArray(data.keys) ? data.keys : [];
+        saveLocalKeys();
+        setConnectionStatus(true, 'Connected Live ✓');
+        renderKeysList();
+        if (!silent) showToast(`Connected! Loaded ${allKeys.length} shop key(s) from server.`, 'success');
+      } catch (e) {
+        setConnectionStatus(false, 'Server Unreachable');
+        if (!silent) showToast('Could not reach backend server. Check URL and internet.', 'error');
+      }
+    }
+
+    function generateRandomShopKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      return `SHOP-${seg()}-${seg()}-${seg()}`;
+    }
+
+    const PLAN_DAYS = { WEEKLY: 7, MONTHLY: 30, YEARLY: 365 };
+
+    function toggleNewPlanDropdown() {
+      const mode = document.getElementById('newKeyMode')?.value || 'AUTO';
+      const wrap = document.getElementById('newPlanWrapper');
+      if (wrap) wrap.classList.toggle('hidden', mode !== 'AUTO');
+    }
+
+    function openRenewModal(shopKey, shopName) {
+      document.getElementById('renewModalKeyVal').value = shopKey;
+      document.getElementById('renewModalShopTitle').textContent = `${shopName} • ${shopKey}`;
+      document.getElementById('renewPlanModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeRenewModal() {
+      document.getElementById('renewPlanModal').classList.add('hidden');
+    }
+
+    async function submitRenewPlan(mode, planType) {
+      const shopKey = document.getElementById('renewModalKeyVal').value;
+      if (!shopKey) return;
+      const url = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
+      const secret = (cfg.masterSecret || '').trim();
+
+      if (isServerConnected && url) {
+        try {
+          const resp = await fetch(url + '/api/master/keys/renew', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Master-Key': secret },
+            body: JSON.stringify({ shop_key: shopKey, mode, plan_type: planType })
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          closeRenewModal();
+          await connectAndLoadKeys(true);
+          showToast(mode === 'AUTO' ? `Renewed (${planType}) & Activated ✓` : 'Switched to Manual Mode & Activated ✓', 'success');
+          return;
+        } catch (e) {
+          showToast('Failed to renew plan on server.', 'error');
+          return;
+        }
+      }
+
+      const found = allKeys.find(k => k.shop_key === shopKey);
+      if (found) {
+        const now = Math.floor(Date.now() / 1000);
+        found.active = true;
+        found.mode = mode;
+        found.plan_type = mode === 'AUTO' ? planType : 'NONE';
+        if (mode === 'AUTO') {
+          const baseTs = (found.expires_at && found.expires_at > now) ? found.expires_at : now;
+          found.expires_at = baseTs + (PLAN_DAYS[planType] || 30) * 86400;
+        } else {
+          found.expires_at = 0;
+        }
+        saveLocalKeys();
+        closeRenewModal();
+        renderKeysList();
+        showToast(mode === 'AUTO' ? `Renewed (${planType}) locally ✓` : 'Switched to Manual Mode ✓', 'success');
+      }
+    }
+
+    async function generateShopKey() {
+      const shopName = (document.getElementById('newShopName')?.value || '').trim();
+      const ownerName = (document.getElementById('newOwnerName')?.value || '').trim();
+      const customKey = (document.getElementById('newCustomKey')?.value || '').trim().toUpperCase();
+      const mode = (document.getElementById('newKeyMode')?.value || 'AUTO').toUpperCase();
+      const planType = mode === 'AUTO' ? (document.getElementById('newKeyPlan')?.value || 'MONTHLY').toUpperCase() : 'NONE';
+      if (!shopName) {
+        showToast('Please enter a Shop Name.', 'error');
+        return;
+      }
+
+      const url = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
+      const secret = (cfg.masterSecret || '').trim();
+
+      if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
+        try {
+          const resp = await fetch(url + '/api/master/keys/create', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Master-Key': secret
+            },
+            body: JSON.stringify({
+              shop_name: shopName,
+              owner_name: ownerName,
+              custom_key: customKey || null,
+              mode,
+              plan_type: planType
+            })
+          });
+          if (resp.status === 401) {
+            showToast('Invalid Master Admin Secret!', 'error');
+            return;
+          }
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          lastGeneratedKey = {
+            shop_key: data.shop_key,
+            shop_id: data.shop_id,
+            shop_name: data.shop_name,
+            owner_name: ownerName,
+            active: true,
+            mode: data.mode || mode,
+            plan_type: data.plan_type || planType,
+            expires_at: data.expires_at || 0,
+            created_at: Math.floor(Date.now() / 1000)
+          };
+          showLatestGeneratedKey(lastGeneratedKey);
+          document.getElementById('newShopName').value = '';
+          document.getElementById('newOwnerName').value = '';
+          document.getElementById('newCustomKey').value = '';
+          await connectAndLoadKeys(true);
+          showToast(`Live Shop Key generated (${mode === 'AUTO' ? planType : 'MANUAL'})!`, 'success');
+          return;
+        } catch (e) {
+          showToast('Server error while creating key. Check server connection.', 'error');
+          return;
+        }
+      }
+
+      // Offline local generation mode
+      const nowSec = Math.floor(Date.now() / 1000);
+      const key = customKey || generateRandomShopKey();
+      const item = {
+        shop_key: key,
+        shop_id: shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 18) + '_' + Math.floor(1000 + Math.random() * 9000),
+        shop_name: shopName,
+        owner_name: ownerName,
+        active: true,
+        mode,
+        plan_type: planType,
+        expires_at: mode === 'AUTO' ? nowSec + (PLAN_DAYS[planType] || 30) * 86400 : 0,
+        created_at: nowSec,
+        local_only: true
+      };
+      allKeys.unshift(item);
+      saveLocalKeys();
+      lastGeneratedKey = item;
+      showLatestGeneratedKey(item);
+      document.getElementById('newShopName').value = '';
+      document.getElementById('newOwnerName').value = '';
+      document.getElementById('newCustomKey').value = '';
+      renderKeysList();
+      showToast('Shop Key generated locally (connect Backend Server URL to activate cloud sync).', 'info');
+    }
+
+    function showLatestGeneratedKey(item) {
+      const box = document.getElementById('latestKeyBox');
+      document.getElementById('latestKeyShopTitle').textContent = `${item.shop_name}${item.owner_name ? ' • ' + item.owner_name : ''}`;
+      document.getElementById('latestKeyCode').textContent = item.shop_key;
+      box.classList.remove('hidden');
+      refreshIcons();
+    }
+
+    async function toggleShopKeyActive(shopKey, nextActive) {
+      const url = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
+      const secret = (cfg.masterSecret || '').trim();
+      if (isServerConnected && url) {
+        try {
+          const resp = await fetch(url + '/api/master/keys/toggle', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Master-Key': secret
+            },
+            body: JSON.stringify({ shop_key: shopKey, active: nextActive })
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          await connectAndLoadKeys(true);
+          showToast(nextActive ? `Shop Key ${shopKey} Activated ✓` : `Shop Key ${shopKey} Suspended!`, nextActive ? 'success' : 'info');
+          return;
+        } catch (e) {
+          showToast('Failed to update key on server.', 'error');
+          return;
+        }
+      }
+      const found = allKeys.find(k => k.shop_key === shopKey);
+      if (found) {
+        found.active = nextActive;
+        saveLocalKeys();
+        renderKeysList();
+      }
+    }
+
+    function copyText(txt) {
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(`Copied: ${txt}`, 'success')).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+    }
+
+    function fallbackCopy(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(`Copied: ${txt}`, 'success');
+    }
+
+    function shareKeyOnWhatsApp(item) {
+      if (!item) return;
+      const srv = cfg.serverUrl ? `\nServer URL: ${cfg.serverUrl}` : '';
+      const msg = `*Staff Payroll App — Shop Sync Key*\n` +
+        `Shop: ${item.shop_name}\n` +
+        `Shop Key: *${item.shop_key}*${srv}\n\n` +
+        `Setup:\n1. Open App -> Admin Panel\n2. Paste Shop Key & Server URL\n3. Tap "Save Key & Auto-Sync"\n\n` +
+        `Note: Agar 2 owners hain toh dono mobiles ma yahi same Shop Key lagayen — data khud ba khud sync hota rahega!`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function renderKeysList() {
+      const q = (document.getElementById('searchKeysInput')?.value || '').trim().toLowerCase();
+      const filtered = allKeys.filter(k =>
+        !q ||
+        String(k.shop_name || '').toLowerCase().includes(q) ||
+        String(k.owner_name || '').toLowerCase().includes(q) ||
+        String(k.shop_key || '').toLowerCase().includes(q)
+      );
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      const isEffActive = (k) => {
+        const mode = (k.mode || 'MANUAL').toUpperCase();
+        const expired = mode === 'AUTO' && Number(k.expires_at || 0) > 0 && nowSec > Number(k.expires_at);
+        return Boolean(k.active) && !expired;
+      };
+      const activeCnt = allKeys.filter(isEffActive).length;
+      document.getElementById('kpiTotalShops').textContent = String(allKeys.length);
+      document.getElementById('kpiActiveKeys').textContent = String(activeCnt);
+      document.getElementById('kpiSuspendedKeys').textContent = String(allKeys.length - activeCnt);
+
+      const container = document.getElementById('keysListContainer');
+      if (!filtered.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 rounded-xl bg-slate-950/60 border border-slate-800">No shop keys yet. Generate your first Shop Key above!</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(k => {
+        const mode = (k.mode || 'MANUAL').toUpperCase();
+        const plan = (k.plan_type || 'NONE').toUpperCase();
+        const expTs = Number(k.expires_at || 0);
+        const expired = mode === 'AUTO' && expTs > 0 && nowSec > expTs;
+        const effActive = Boolean(k.active) && !expired;
+        const daysLeft = (mode === 'AUTO' && expTs > 0) ? Math.max(0, Math.ceil((expTs - nowSec) / 86400)) : null;
+        const expDateStr = expTs > 0 ? new Date(expTs * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+
+        let statusPill = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">ACTIVE</span>`;
+        if (!k.active) {
+          statusPill = `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">MANUAL SUSPENDED</span>`;
+        } else if (expired) {
+          statusPill = `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">AUTO-EXPIRED</span>`;
+        }
+
+        const modePill = mode === 'AUTO'
+          ? `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 text-[10px] font-bold">AUTO • ${escapeHtml(plan)}${daysLeft !== null ? ` (${daysLeft}d left)` : ''}</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold">MANUAL</span>`;
+
+        const encodedItem = encodeURIComponent(JSON.stringify(k));
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-950/75 border ${effActive ? 'border-slate-800' : 'border-rose-500/35'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <p class="text-sm font-extrabold text-white truncate">${escapeHtml(k.shop_name)}</p>
+                ${statusPill}
+                ${modePill}
+                ${k.local_only ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">LOCAL</span>' : ''}
+              </div>
+              <p class="text-xs font-mono font-bold text-amber-300 tracking-wider select-all">${escapeHtml(k.shop_key)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHtml(k.owner_name || 'Owner not specified')}${expDateStr ? ` • Expires: <strong class="text-slate-200">${expDateStr}</strong>` : ' • No Auto-Expiry'}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" onclick="copyText('${escapeHtml(k.shop_key)}')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+              </button>
+              <button type="button" onclick="shareKeyOnWhatsApp(JSON.parse(decodeURIComponent('${encodedItem}')))" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp
+              </button>
+              <button type="button" onclick="openRenewModal('${escapeHtml(k.shop_key)}', '${escapeHtml(k.shop_name).replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-[11px] font-bold">
+                Renew / Plan
+              </button>
+              <button type="button" onclick="toggleShopKeyActive('${escapeHtml(k.shop_key)}', ${!k.active})" class="px-2.5 py-1.5 rounded-xl ${k.active ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30' : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'} border text-[11px] font-bold">
+                ${k.active ? 'Suspend' : 'Activate'}
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+      refreshIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshIcons();
+    });
+  </script>
+</body>
+</html>

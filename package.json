@@ -1,0 +1,17 @@
+{
+  "name": "master-key-manager-app",
+  "version": "1.0.0",
+  "description": "Developer Master Key Generator & Multi-Shop License Control App for Staff Payroll",
+  "scripts": {
+    "init:android": "npx cap add android && npx cap sync android",
+    "sync:android": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capgo/capacitor-native-biometric": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
